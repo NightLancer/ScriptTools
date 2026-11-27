@@ -3,6 +3,7 @@ import os
 import re
 import sys
 import argparse
+import subprocess
 from pathlib import Path
 import winreg as reg
 import time
@@ -20,6 +21,7 @@ parser = argparse.ArgumentParser()
 parser.add_argument('-p', "--path", type=str, help="path to mod folder")
 parser.add_argument('-a', "--reg_add", action="store_true", help="register command")
 parser.add_argument('-d', "--reg_delete", action="store_true", help="unregister command")
+parser.add_argument('-l', "--lock", action="store_true")
 args = parser.parse_args()
 
 master_ini_content = None
@@ -120,17 +122,31 @@ def find_mod_paths(current_path):
 
 def reg_add():
     script_path = Path(sys.argv[0]).resolve() #universal py/exe
-    icon_path = (script_path.parent / 'S.ico')
+    icon_path_save = (script_path.parent / 'S.ico')
+    icon_path_lock = (script_path.parent / 'L.ico')
     try:
         #SaveSwapkeys
-        key_path = r'Software\Classes\Directory\Background\shell\SaveSwapkeys'
-        with reg.CreateKey(reg.HKEY_CURRENT_USER, key_path) as key:
-            reg.SetValueEx(key, 'Icon', 0, reg.REG_SZ, str(icon_path))
+        key_path_save = r'Software\Classes\Directory\Background\shell\SaveSwapkeys'
+        with reg.CreateKey(reg.HKEY_CURRENT_USER, key_path_save) as key:
+            reg.SetValueEx(key, 'Icon', 0, reg.REG_SZ, str(icon_path_save))
         #SaveSwapkeys\command
-        command = key_path + r'\command'
-        with reg.CreateKey(reg.HKEY_CURRENT_USER, command) as cmd_key:
-            reg.SetValue(cmd_key, None, reg.REG_SZ, f'py "{str(script_path)}" --path "%V"')
-        print(Fore_GREEN + "Command registered")
+        command_save = key_path_save + r'\command'
+        with reg.CreateKey(reg.HKEY_CURRENT_USER, command_save) as cmd_key_save:
+            reg.SetValue(cmd_key_save, None, reg.REG_SZ, f'py "{str(script_path)}" --path "%V"')
+            
+        #Save&LockSwapkeys (Shift+RMB)
+        key_path_lock = r'Software\Classes\Directory\Background\shell\SaveLockSwapkeys'
+        with reg.CreateKey(reg.HKEY_CURRENT_USER, key_path_lock) as key_lock:
+            reg.SetValue(key_lock, None, reg.REG_SZ, 'Save&&Lock Swapkeys')
+            reg.SetValueEx(key_lock, 'Icon', 0, reg.REG_SZ, str(icon_path_lock))
+            reg.SetValueEx(key_lock, 'Extended', 0, reg.REG_SZ, '')
+        #Save&LockSwapkeys\command
+        command_lock = key_path_lock + r'\command'
+        with reg.CreateKey(reg.HKEY_CURRENT_USER, command_lock) as cmd_key_lock:
+            reg.SetValue(cmd_key_lock, None, reg.REG_SZ, f'py "{str(script_path)}" --path "%V" --lock')    
+            
+        print(Fore_GREEN + "Commands registered")
+        
     except PermissionError:
         print(Fore_RED + "PermissionError: run as Administrator")
 
@@ -138,9 +154,11 @@ def reg_delete():
     try:
         reg.DeleteKey(reg.HKEY_CURRENT_USER, r'Software\Classes\Directory\Background\shell\SaveSwapkeys\command')
         reg.DeleteKey(reg.HKEY_CURRENT_USER, r'Software\Classes\Directory\Background\shell\SaveSwapkeys')
-        print(Fore_GREEN + "Command unregistered")
+        reg.DeleteKey(reg.HKEY_CURRENT_USER, r'Software\Classes\Directory\Background\shell\SaveLockSwapkeys\command')
+        reg.DeleteKey(reg.HKEY_CURRENT_USER, r'Software\Classes\Directory\Background\shell\SaveLockSwapkeys')
+        print(Fore_GREEN + "Commands unregistered")
     except PermissionError: print(Fore_RED + "PermissionError: run as Administrator")
-    except FileNotFoundError: print(Fore_YELLOW + "*Command is already deleted*")
+    except FileNotFoundError: print(Fore_YELLOW + "*Commands are already deleted*")
 
 def main():
     path = args.path if args.path else os.getcwd()
@@ -159,6 +177,10 @@ def main():
     ini_files = collect_ini(os.getcwd())
     for ini_file in ini_files:
         update_ini_file(modpath, ini_file, swapkey_mapping)
+        
+    if args.lock:
+        lock_script = Path(sys.argv[0]).resolve().parent / "SwapLock.py"
+        subprocess.run([sys.executable, str(lock_script), "--path", path], check=True)
 
 if __name__ == "__main__":
     if args.reg_add: reg_add()

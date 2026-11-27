@@ -1,4 +1,4 @@
-# Author: NightLancerX
+# Author: NightLancerX; License: GPL-3.0 [https://github.com/NightLancer/ScriptTools/blob/main/LICENSE]
 import os
 import re
 import shutil
@@ -25,8 +25,7 @@ def collect_ini(path, ignore=True):
 
 def make_backup(ini_path):
     folder, filename = os.path.split(ini_path)
-    name, ext = os.path.splitext(filename)
-    backup_name = f"DISABLED_{name}_backup{ext}"
+    backup_name = filename.replace(".ini", "_ini.backup")
     backup_path = os.path.join(folder, backup_name)
 
     # Always overwrite existing backup
@@ -38,12 +37,9 @@ def restore_backups(path):
     restored = 0
     for root, _, files in os.walk(path):
         for file in files:
-            if file.startswith("DISABLED_") and "_backup" in file and file.endswith(".ini"):
+            if file.endswith("_ini.backup"):
                 backup_path = os.path.join(root, file)
-
-                # Recover original name
-                name = file.replace("DISABLED_", "").replace("_backup", "")
-                ini_path = os.path.join(root, name)
+                ini_path = os.path.join(root, file.replace("_ini.backup", ".ini"))
 
                 if os.path.exists(ini_path):
                     os.remove(ini_path)
@@ -66,7 +62,7 @@ def process(ini_path):
     def replace_match(match):
         nonlocal count, locked
         text = match.group(1)
-        if "lock" in text:
+        if "SwapLock" in text:
             locked += 1
             return text
         count += 1
@@ -75,7 +71,7 @@ def process(ini_path):
     updated_content = re.sub(pattern, replace_match, content)
     print(f"Conditions processed: {Fore_GREEN}{count}")
     if locked:
-        print(f"!! Already locked conditions: {Fore_YELLOW}{locked} !!")
+        print(f"Already locked conditions: {Fore_YELLOW}{locked}")
 
     if updated_content != content:
         make_backup(ini_path)
@@ -87,10 +83,11 @@ def process(ini_path):
 
 def main():
     parser = argparse.ArgumentParser()
+    parser.add_argument('-p', "--path", type=str, help="path to mod folder")
     parser.add_argument("-r", "--restore", action="store_true", help="Restore from DISABLED_*_backup.ini files")
     args = parser.parse_args()
 
-    cwd = os.getcwd()
+    cwd = args.path if args.path else os.getcwd()
 
     if args.restore:
         restore_backups(cwd)
@@ -98,10 +95,10 @@ def main():
 
     ini_files = collect_ini(cwd)
     for ini_file in ini_files:
-        print(f"Processing - {os.path.basename(ini_file)}\n")
+        print(f"\nProcessing - {os.path.basename(ini_file)}")
         process(ini_file)
 
 if __name__ == "__main__":
     main()
 
-os.system("pause")
+# os.system("pause")
