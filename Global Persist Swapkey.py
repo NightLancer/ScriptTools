@@ -119,6 +119,10 @@ def find_mod_paths(current_path):
                 break
     else: print(Fore_YELLOW + "None of specified d3dx_user.ini files were recently updated!\nIf you are using symlinks - make sure alternative paths are correct:\n- " + "\n- ".join(master_ini_paths[1:]))
     return modpath, master_ini_path
+    
+def make_reg_command(target_path: Path, extra_args: str = "") -> str:
+    base = f'"{target_path}"' if getattr(sys, "frozen", False) else f'py "{target_path}"'
+    return f"{base} {extra_args}" if extra_args else base
 
 def reg_add():
     script_path = Path(sys.argv[0]).resolve() #universal py/exe
@@ -132,7 +136,7 @@ def reg_add():
         #SaveSwapkeys\command
         command_save = key_path_save + r'\command'
         with reg.CreateKey(reg.HKEY_CURRENT_USER, command_save) as cmd_key_save:
-            reg.SetValue(cmd_key_save, None, reg.REG_SZ, f'py "{str(script_path)}" --path "%V"')
+            reg.SetValue(cmd_key_save, None, reg.REG_SZ, make_reg_command(script_path, '--path "%V"'))
             
         #Save&LockSwapkeys (Shift+RMB)
         key_path_lock = r'Software\Classes\Directory\Background\shell\SaveLockSwapkeys'
@@ -143,7 +147,7 @@ def reg_add():
         #Save&LockSwapkeys\command
         command_lock = key_path_lock + r'\command'
         with reg.CreateKey(reg.HKEY_CURRENT_USER, command_lock) as cmd_key_lock:
-            reg.SetValue(cmd_key_lock, None, reg.REG_SZ, f'py "{str(script_path)}" --path "%V" --lock')    
+            reg.SetValue(cmd_key_lock, None, reg.REG_SZ, make_reg_command(script_path, '--path "%V" --lock'))    
             
         print(Fore_GREEN + "Commands registered")
         
@@ -159,6 +163,17 @@ def reg_delete():
         print(Fore_GREEN + "Commands unregistered")
     except PermissionError: print(Fore_RED + "PermissionError: run as Administrator")
     except FileNotFoundError: print(Fore_YELLOW + "*Commands are already deleted*")
+
+def run_swap_lock(path: str):
+    frozen = getattr(sys, "frozen", False)
+    base = Path(sys.executable if frozen else sys.argv[0]).resolve().parent
+    target = base / ("SwapLock.exe" if frozen else "SwapLock.py")
+
+    if not target.exists():
+        raise FileNotFoundError(f"SwapLock target not found: {target}")
+
+    cmd = [str(target), "--path", path] if frozen else [sys.executable, str(target), "--path", path]
+    subprocess.run(cmd, check=True)
 
 def main():
     path = args.path if args.path else os.getcwd()
@@ -179,8 +194,7 @@ def main():
         update_ini_file(modpath, ini_file, swapkey_mapping)
         
     if args.lock:
-        lock_script = Path(sys.argv[0]).resolve().parent / "SwapLock.py"
-        subprocess.run([sys.executable, str(lock_script), "--path", path], check=True)
+        run_swap_lock(path)
 
 if __name__ == "__main__":
     if args.reg_add: reg_add()
