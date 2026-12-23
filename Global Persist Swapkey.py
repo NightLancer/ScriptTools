@@ -62,7 +62,7 @@ def update_ini_file(modpath, file_path, swapkey_mapping):
     modified = [False]  # Use a list to track modification status
     
     # Check if the file has a namespace definition
-    namespace_match = re.search(r'^\s*namespace\s*=\s*(.+)$', content, re.MULTILINE) #skip
+    namespace_match = re.search(r'^\s*namespace\s*=\s*(.+)$', content, re.MULTILINE | re.IGNORECASE)
     namespace = namespace_match.group(1).strip() if namespace_match else None
     
     def replace(match):
@@ -74,7 +74,7 @@ def update_ini_file(modpath, file_path, swapkey_mapping):
         
         if namespace:
             _namespace = re.sub(r"[\\/]", ".", namespace).lower() #Eleganto ['ai' can never]
-            search = re.search(rf"{_namespace}.{swapkey}\s*=\s*([\d\.e\-]+)", master_ini_content)
+            search = re.search(rf"{_namespace}.{swapkey}\s*=\s*([\d\.e\-]+)", master_ini_content, re.IGNORECASE)
             if search:
                 new_value = search.group(1)
                 key = f"{namespace}\\{swapkey}"
@@ -109,6 +109,7 @@ def find_mod_paths(current_path):
     master_ini_paths = [
         master_ini_path,
         r"D:\Mods\XXMI-Launcher-Portable\SRMI\d3dx_user.ini",
+        r"D:\Mods\XXMI-Launcher-Portable\ZZMI\d3dx_user.ini",
     ]
     now = time.time()
 

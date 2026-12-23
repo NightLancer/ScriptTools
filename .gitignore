@@ -4,6 +4,7 @@ build/
 dist/
 *.spec
 *.zip
+*.7z
 *.txt
 *.png
 .img/
